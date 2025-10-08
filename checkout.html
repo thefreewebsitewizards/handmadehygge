@@ -209,6 +209,8 @@
                         <button id="card-payment-btn" class="w-full bg-gray-800 text-white py-3 rounded-lg font-semibold hover:bg-gray-900 transition-colors hidden">
                             Complete Payment
                         </button>
+                        <!-- Delivery Confirmation Message -->
+                        <div id="delivery-message" class="hidden text-green-700 text-sm mt-4"></div>
                     </div>
                     
                     <a href="cart.html" class="block text-center text-amber-600 hover:text-amber-700 mt-4">
@@ -349,10 +351,21 @@
                     },
                     onApprove: function(data, actions) {
                         return actions.order.capture().then(function(details) {
-                            alert('Transaction completed by ' + details.payer.name.given_name);
-                            // Clear cart and redirect to success page
-                            localStorage.removeItem('cart');
-                            window.location.href = 'index.html';
+                            const email = document.getElementById('email').value;
+                            sendDigitalDelivery(email)
+                                .then(function(result) {
+                                    const msgEl = document.getElementById('delivery-message');
+                                    msgEl.classList.remove('hidden');
+                                    const linksHtml = (result.links || []).map(l => `<a href="${l}" target="_blank" class="underline text-amber-700">${l}</a>`).join('<br>');
+                                    msgEl.innerHTML = `Payment completed by ${details.payer.name.given_name}.<br>Your download links have been emailed to <strong>${email}</strong>.<br>${linksHtml}`;
+                                    localStorage.removeItem('cart');
+                                    setTimeout(() => { window.location.href = 'index.html'; }, 3500);
+                                })
+                                .catch(function(err) {
+                                    alert('Payment succeeded, but delivery failed: ' + (err && err.message ? err.message : 'Unknown error'));
+                                    localStorage.removeItem('cart');
+                                    setTimeout(() => { window.location.href = 'index.html'; }, 3500);
+                                });
                         });
                     },
                     onError: function(err) {
@@ -363,14 +376,42 @@
             }
         }
 
+        // Send digital delivery
+        function sendDigitalDelivery(email) {
+            if (!email) {
+                return Promise.reject(new Error('Email address is required'));
+            }
+            const items = cart.map(item => ({ name: item.name, id: item.id || null }));
+            return fetch('/api/send-digital-delivery', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, items })
+            }).then(res => {
+                if (!res.ok) throw new Error('Delivery request failed');
+                return res.json();
+            });
+        }
+
         // Credit card payment
         document.getElementById('card-payment-btn').addEventListener('click', function() {
             const form = document.getElementById('checkout-form');
             if (form.checkValidity()) {
-                alert('Credit card payment would be processed here. Integration with Stripe or similar payment processor required.');
-                // Clear cart and redirect
-                localStorage.removeItem('cart');
-                window.location.href = 'index.html';
+                const email = document.getElementById('email').value;
+                alert('Credit card payment would be processed here (demo).');
+                sendDigitalDelivery(email)
+                    .then(function(result) {
+                        const msgEl = document.getElementById('delivery-message');
+                        msgEl.classList.remove('hidden');
+                        const linksHtml = (result.links || []).map(l => `<a href="${l}" target="_blank" class="underline text-amber-700">${l}</a>`).join('<br>');
+                        msgEl.innerHTML = `Your download links have been emailed to <strong>${email}</strong>.<br>${linksHtml}`;
+                        localStorage.removeItem('cart');
+                        setTimeout(() => { window.location.href = 'index.html'; }, 3000);
+                    })
+                    .catch(function(err) {
+                        alert('Payment succeeded, but delivery failed: ' + (err && err.message ? err.message : 'Unknown error'));
+                        localStorage.removeItem('cart');
+                        setTimeout(() => { window.location.href = 'index.html'; }, 3000);
+                    });
             } else {
                 form.reportValidity();
             }

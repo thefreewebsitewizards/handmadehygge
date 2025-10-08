@@ -1820,3 +1820,84 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+
+// Homepage Slideshow Initialization
+document.addEventListener('DOMContentLoaded', function() {
+    const slideshowEl = document.getElementById('homepage-slideshow');
+    if (!slideshowEl) return;
+
+    const slides = Array.from(slideshowEl.querySelectorAll('.slide'));
+    const dotsContainer = slideshowEl.querySelector('.slideshow-dots');
+    const prevBtn = slideshowEl.querySelector('.slideshow-control.prev');
+    const nextBtn = slideshowEl.querySelector('.slideshow-control.next');
+    let currentIndex = 0;
+    let timer = null;
+    const interval = 5000; // auto cycle every 5s
+
+    function renderDots() {
+        if (!dotsContainer) return;
+        dotsContainer.innerHTML = '';
+        slides.forEach((_, i) => {
+            const btn = document.createElement('button');
+            btn.setAttribute('aria-label', `Go to slide ${i + 1}`);
+            btn.addEventListener('click', () => goTo(i));
+            dotsContainer.appendChild(btn);
+        });
+    }
+
+    function updateActive() {
+        slides.forEach((slide, i) => {
+            if (i === currentIndex) {
+                slide.classList.add('active');
+            } else {
+                slide.classList.remove('active');
+            }
+        });
+        if (dotsContainer) {
+            const dotButtons = dotsContainer.querySelectorAll('button');
+            dotButtons.forEach((b, i) => b.classList.toggle('active', i === currentIndex));
+        }
+    }
+
+    function goTo(index) {
+        currentIndex = (index + slides.length) % slides.length;
+        updateActive();
+        restartAuto();
+    }
+
+    function next() { goTo(currentIndex + 1); }
+    function prev() { goTo(currentIndex - 1); }
+
+    function startAuto() { timer = setInterval(next, interval); }
+    function stopAuto() { if (timer) { clearInterval(timer); timer = null; } }
+    function restartAuto() { stopAuto(); startAuto(); }
+
+    // Initialize
+    renderDots();
+    updateActive();
+    startAuto();
+
+    // Controls
+    nextBtn && nextBtn.addEventListener('click', next);
+    prevBtn && prevBtn.addEventListener('click', prev);
+
+    // Pause on hover (desktop)
+    slideshowEl.addEventListener('mouseenter', stopAuto);
+    slideshowEl.addEventListener('mouseleave', startAuto);
+
+    // Basic touch swipe support
+    let touchStartX = 0;
+    let touchEndX = 0;
+    slideshowEl.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+        stopAuto();
+    }, { passive: true });
+    slideshowEl.addEventListener('touchend', (e) => {
+        touchEndX = e.changedTouches[0].screenX;
+        const dx = touchEndX - touchStartX;
+        if (Math.abs(dx) > 30) {
+            if (dx < 0) next(); else prev();
+        }
+        startAuto();
+    }, { passive: true });
+});
